@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Voice Agent</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background: #0a0a1a;
+            color: white;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 700px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+        }
+        h1 { color: #e94560; font-size: 28px; text-align: center; }
+        p.subtitle { color: #888; font-size: 14px; text-align: center; }
+
+        /* Mic Button */
+        .mic-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+        .mic-btn {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: #e94560;
+            border: none;
+            cursor: pointer;
+            font-size: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            box-shadow: 0 0 20px rgba(233, 69, 96, 0.4);
+        }
+        .mic-btn:hover { transform: scale(1.05); }
+        .mic-btn.recording {
+            background: #ff0000;
+            animation: pulse 1s infinite;
+        }
+        .mic-btn.processing {
+            background: #f39c12;
+            cursor: not-allowed;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.4); }
+            70% { box-shadow: 0 0 0 20px rgba(255, 0, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0); }
+        }
+        .mic-status { color: #888; font-size: 14px; }
+        .mic-status.recording { color: #ff0000; }
+        .mic-status.processing { color: #f39c12; }
+
+        /* Chat Area */
+        .chat-area {
+            width: 100%;
+            background: #16213e;
+            border-radius: 15px;
+            padding: 20px;
+            max-height: 350px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .message {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .message.user { flex-direction: row-reverse; }
+        .avatar {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        .user .avatar { background: #e94560; }
+        .bot .avatar { background: #0f3460; }
+        .bubble {
+            max-width: 75%;
+            padding: 12px 16px;
+            border-radius: 15px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .user .bubble {
+            background: #e94560;
+            border-radius: 15px 0 15px 15px;
+        }
+        .bot .bubble {
+            background: #0f3460;
+            border-radius: 0 15px 15px 15px;
+        }
+
+        /* Instructions */
+        .instructions {
+            background: #16213e;
+            border-radius: 10px;
+            padding: 15px 20px;
+            width: 100%;
+        }
+        .instructions p {
+            font-size: 13px;
+            color: #888;
+            line-height: 1.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div>
+            <h1>🎙️ AI Voice Agent</h1>
+            <p class="subtitle">Press the mic, speak, and get AI responses!</p>
+        </div>
+
+        <!-- Mic Button -->
+        <div class="mic-container">
+            <button class="mic-btn" id="micBtn" onclick="toggleRecording()">🎙️</button>
+            <p class="mic-status" id="micStatus">Click to start recording</p>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="chat-area" id="chatArea">
+            <div class="message bot">
+                <div class="avatar">🤖</div>
+                <div class="bubble">Hello! Press the mic button and start speaking. I'm ready to help!</div>
+            </div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="instructions">
+            <p>
+                🔴 <strong>Recording:</strong> Click mic to start/stop<br>
+                🟡 <strong>Processing:</strong> AI is thinking...<br>
+                🟢 <strong>Done:</strong> Listen to the response
+            </p>
+        </div>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+
+        const micBtn = document.getElementById('micBtn');
+        const micStatus = document.getElementById('micStatus');
+        const chatArea = document.getElementById('chatArea');
+
+        async function toggleRecording() {
+            if (!isRecording) {
+                await startRecording();
+            } else {
+                stopRecording();
+            }
+        }
+
+        async function startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                mediaRecorder.onstop = processAudio;
+
+                mediaRecorder.start();
+                isRecording = true;
+
+                micBtn.classList.add('recording');
+                micBtn.textContent = '⏹️';
+                micStatus.textContent = 'Recording... Click to stop';
+                micStatus.className = 'mic-status recording';
+
+            } catch (err) {
+                alert('Microphone access denied! Please allow microphone access.');
+            }
+        }
+
+        function stopRecording() {
+            mediaRecorder.stop();
+            mediaRecorder.stream.getTracks().forEach(t => t.stop());
+            isRecording = false;
+
+            micBtn.classList.remove('recording');
+            micBtn.classList.add('processing');
+            micBtn.textContent = '⏳';
+            micStatus.textContent = 'Processing...';
+            micStatus.className = 'mic-status processing';
+        }
+
+        async function processAudio() {
+            const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+            const formData = new FormData();
+            formData.append('audio', audioBlob, 'recording.wav');
+
+            try {
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    // User message add karo
+                    addMessage('user', `🎙️ ${data.user_text}`);
+
+                    // AI message add karo
+                    addMessage('bot', data.ai_response);
+
+                    // Audio play karo
+                    const audio = new Audio(data.audio_url);
+                    audio.play();
+
+                } else {
+                    addMessage('bot', `❌ Error: ${data.error}`);
+                }
+
+            } catch (err) {
+                addMessage('bot', '❌ Something went wrong. Try again.');
+            }
+
+            // Reset mic button
+            micBtn.classList.remove('processing');
+            micBtn.textContent = '🎙️';
+            micStatus.textContent = 'Click to start recording';
+            micStatus.className = 'mic-status';
+        }
+
+        function addMessage(role, text) {
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+            div.innerHTML = `
+                <div class="avatar">${role === 'user' ? '👤' : '🤖'}</div>
+                <div class="bubble">${text}</div>
+            `;
+            chatArea.appendChild(div);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+    </script>
+</body>
+</html>
